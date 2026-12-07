@@ -1,0 +1,572 @@
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Tìm nơi gắn GUI an toàn nhất
+local guiParent = playerGui
+pcall(function()
+	if type(gethui) == "function" then
+		local h = gethui()
+		if h then guiParent = h end
+	end
+end)
+
+-- Xóa menu cũ nếu có
+pcall(function()
+	if playerGui:FindFirstChild("DichDeltaMenu") then
+		playerGui.DichDeltaMenu:Destroy()
+	end
+	if guiParent:FindFirstChild("DichDeltaMenu") then
+		guiParent.DichDeltaMenu:Destroy()
+	end
+end)
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DichDeltaMenu"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+screenGui.DisplayOrder = 999999
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+-- Gắn GUI, nếu lỗi ở guiParent thì fallback về playerGui
+local attached = pcall(function()
+	screenGui.Parent = guiParent
+end)
+if not attached or not screenGui.Parent then
+	screenGui.Parent = playerGui
+end
+
+-- Thanh menu nổi dạng viên thuốc ở cạnh trên (Offset Y = 1)
+local topBar = Instance.new("Frame")
+topBar.Name = "TopBar"
+topBar.Size = UDim2.new(0, 195, 0, 38)
+topBar.Position = UDim2.new(0.5, -97.5, 0, 1)
+topBar.BackgroundColor3 = Color3.fromRGB(15, 17, 22)
+topBar.BackgroundTransparency = 0.05
+topBar.BorderSizePixel = 0
+topBar.ZIndex = 100
+topBar.Parent = screenGui
+
+local barCorner = Instance.new("UICorner")
+barCorner.CornerRadius = UDim.new(1, 0)
+barCorner.Parent = topBar
+
+local barStroke = Instance.new("UIStroke")
+barStroke.Thickness = 2.2
+barStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+barStroke.Color = Color3.new(1, 1, 1)
+barStroke.Parent = topBar
+
+local strokeGradient = Instance.new("UIGradient")
+strokeGradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.00, Color3.fromHSV(0.00, 1, 1)),
+	ColorSequenceKeypoint.new(0.17, Color3.fromHSV(0.17, 1, 1)),
+	ColorSequenceKeypoint.new(0.33, Color3.fromHSV(0.33, 1, 1)),
+	ColorSequenceKeypoint.new(0.50, Color3.fromHSV(0.50, 1, 1)),
+	ColorSequenceKeypoint.new(0.67, Color3.fromHSV(0.67, 1, 1)),
+	ColorSequenceKeypoint.new(0.83, Color3.fromHSV(0.83, 1, 1)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromHSV(1.00, 1, 1))
+})
+strokeGradient.Parent = barStroke
+
+-- Xoay màu rainbow
+task.spawn(function()
+	while screenGui and screenGui.Parent do
+		strokeGradient.Rotation = (strokeGradient.Rotation + 2) % 360
+		RunService.RenderStepped:Wait()
+	end
+end)
+
+-- Nút kéo (+) bên trái
+local dragBtn = Instance.new("TextButton")
+dragBtn.Name = "DragButton"
+dragBtn.Size = UDim2.new(0, 42, 1, 0)
+dragBtn.Position = UDim2.new(0, 2, 0, 0)
+dragBtn.BackgroundTransparency = 1
+dragBtn.Text = "+"
+dragBtn.TextColor3 = Color3.fromRGB(165, 180, 200)
+dragBtn.TextSize = 30
+dragBtn.Font = Enum.Font.GothamBold
+dragBtn.ZIndex = 102
+dragBtn.Parent = topBar
+
+local divider = Instance.new("Frame")
+divider.Name = "Divider"
+divider.Size = UDim2.new(0, 1, 0.55, 0)
+divider.Position = UDim2.new(0, 44, 0.225, 0)
+divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+divider.BackgroundTransparency = 0.85
+divider.BorderSizePixel = 0
+divider.ZIndex = 101
+divider.Parent = topBar
+
+-- Nút bấm mở/đóng bên phải: 亗   Dịch   🇻🇳
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "ToggleButton"
+toggleBtn.Size = UDim2.new(1, -46, 1, 0)
+toggleBtn.Position = UDim2.new(0, 46, 0, 0)
+toggleBtn.BackgroundTransparency = 1
+toggleBtn.Text = ""
+toggleBtn.ZIndex = 102
+toggleBtn.Parent = topBar
+
+local crownLabel = Instance.new("TextLabel")
+crownLabel.Size = UDim2.new(0, 24, 1, 0)
+crownLabel.Position = UDim2.new(0, 10, 0, -1)
+crownLabel.BackgroundTransparency = 1
+crownLabel.Text = "亗"
+crownLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+crownLabel.TextSize = 26
+crownLabel.Font = Enum.Font.GothamBold
+crownLabel.ZIndex = 150
+crownLabel.Parent = toggleBtn
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(0, 56, 1, 0)
+titleLabel.Position = UDim2.new(0, 42, 0, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Dịch"
+titleLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+titleLabel.TextSize = 16
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextXAlignment = Enum.TextXAlignment.Center
+titleLabel.ZIndex = 103
+titleLabel.Parent = toggleBtn
+
+local flagLabel = Instance.new("TextLabel")
+flagLabel.Size = UDim2.new(0, 26, 1, 0)
+flagLabel.Position = UDim2.new(0, 108, 0, 0)
+flagLabel.BackgroundTransparency = 1
+flagLabel.Text = "🇻🇳"
+flagLabel.TextSize = 22
+flagLabel.Font = Enum.Font.Gotham
+flagLabel.ZIndex = 103
+flagLabel.Parent = toggleBtn
+
+-- Bảng menu xổ ra
+local menuPanel = Instance.new("Frame")
+menuPanel.Name = "MenuPanel"
+menuPanel.Size = UDim2.new(0, 240, 0, 180)
+menuPanel.Position = UDim2.new(0, 0, 1, 8)
+menuPanel.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+menuPanel.BackgroundTransparency = 0.08
+menuPanel.Visible = false
+menuPanel.ZIndex = 105
+menuPanel.Parent = topBar
+
+local panelCorner = Instance.new("UICorner")
+panelCorner.CornerRadius = UDim.new(0, 12)
+panelCorner.Parent = menuPanel
+
+local panelStroke = Instance.new("UIStroke")
+panelStroke.Thickness = 1.6
+panelStroke.Color = Color3.new(1, 1, 1)
+panelStroke.Transparency = 0.15
+panelStroke.Parent = menuPanel
+
+local panelGradient = strokeGradient:Clone()
+panelGradient.Parent = panelStroke
+
+local panelTitle = Instance.new("TextLabel")
+panelTitle.Size = UDim2.new(1, -20, 0, 34)
+panelTitle.Position = UDim2.new(0, 12, 0, 4)
+panelTitle.BackgroundTransparency = 1
+panelTitle.Text = "KIET DỊCH ALL 🇻🇳"
+panelTitle.TextColor3 = Color3.fromRGB(220, 235, 255)
+panelTitle.TextSize = 13
+panelTitle.Font = Enum.Font.GothamBold
+panelTitle.TextXAlignment = Enum.TextXAlignment.Left
+panelTitle.ZIndex = 106
+panelTitle.Parent = menuPanel
+
+local function createOptionButton(text, orderY, callback)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -24, 0, 34)
+	btn.Position = UDim2.new(0, 12, 0, orderY)
+	btn.BackgroundColor3 = Color3.fromRGB(32, 36, 46)
+	btn.Text = text
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.TextSize = 13
+	btn.Font = Enum.Font.GothamMedium
+	btn.ZIndex = 106
+	btn.Parent = menuPanel
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 8)
+	c.Parent = btn
+
+	btn.MouseButton1Click:Connect(callback)
+	return btn
+end
+
+-- === TỪ ĐIỂN & DỊCH ===
+local dictionary = {
+	["play"] = "Chơi",
+	["start"] = "Bắt đầu",
+	["shop"] = "Cửa hàng",
+	["store"] = "Cửa hàng",
+	["inventory"] = "Túi đồ",
+	["settings"] = "Cài đặt",
+	["close"] = "Đóng",
+	["open"] = "Mở",
+	["yes"] = "Có",
+	["no"] = "Không",
+	["ok"] = "Đồng ý",
+	["confirm"] = "Xác nhận",
+	["cancel"] = "Hủy",
+	["claim"] = "Nhận",
+	["buy"] = "Mua",
+	["sell"] = "Bán",
+	["equip"] = "Trang bị",
+	["equipped"] = "Đã trang bị",
+	["upgrade"] = "Nâng cấp",
+	["quests"] = "Nhiệm vụ",
+	["quest"] = "Nhiệm vụ",
+	["missions"] = "Nhiệm vụ",
+	["rewards"] = "Phần thưởng",
+	["reward"] = "Phần thưởng",
+	["trade"] = "Giao dịch",
+	["spawn"] = "Hồi sinh",
+	["respawn"] = "Hồi sinh",
+	["teleport"] = "Dịch chuyển",
+	["home"] = "Trang chủ",
+	["menu"] = "Menu",
+	["help"] = "Trợ giúp",
+	["loading"] = "Đang tải",
+	["hello"] = "Xin chào",
+	["hi"] = "Chào",
+	["thanks"] = "Cảm ơn",
+	["thank you"] = "Cảm ơn bạn",
+	["gg"] = "Trận hay đấy",
+	["good game"] = "Trận hay đấy",
+	["where"] = "Ở đâu vậy",
+	["help me"] = "Giúp tôi với",
+	["trade?"] = "Giao dịch không?",
+	["pls"] = "Làm ơn",
+	["please"] = "Làm ơn",
+	["noob"] = "Gà mờ",
+	["pro"] = "Cao thủ",
+	["afk"] = "Treo máy"
+}
+
+local VietnameseChars = {
+	"ă","â","đ","ê","ô","ơ","ư",
+	"á","à","ả","ã","ạ",
+	"ấ","ầ","ẩ","ẫ","ậ",
+	"ắ","ằ","ẳ","ẵ","ặ",
+	"é","è","ẻ","ẽ","ẹ",
+	"ế","ề","ể","ễ","ệ",
+	"í","ì","ỉ","ĩ","ị",
+	"ó","ò","ỏ","õ","ọ",
+	"ố","ồ","ổ","ỗ","ộ",
+	"ớ","ờ","ở","ỡ","ợ",
+	"ú","ù","ủ","ũ","ụ",
+	"ứ","ừ","ử","ữ","ự",
+	"ý","ỳ","ỷ","ỹ","ỵ"
+}
+
+local function hasVietnamese(text)
+	if type(text) ~= "string" or text == "" then return false end
+	local lower = string.lower(text)
+	for _, ch in ipairs(VietnameseChars) do
+		if string.find(lower, ch, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local translateCache = {}
+local originalTextMap = setmetatable({}, {__mode = "k"})
+local lastTranslatedMap = setmetatable({}, {__mode = "k"})
+local busyMap = setmetatable({}, {__mode = "k"})
+
+local function translateByDictionary(rawText)
+	local lower = string.lower(rawText)
+	local trimmed = lower:match("^%s*(.-)%s*$")
+	if dictionary[trimmed] then
+		return dictionary[trimmed]
+	end
+
+	local result = rawText
+	for enWord, viWord in pairs(dictionary) do
+		local pattern = "%f[%a]" .. enWord:gsub("(%W)", "%%%1") .. "%f[%A]"
+		result = result:gsub(pattern, function(matched)
+			if matched == matched:upper() and #matched > 1 then
+				return viWord:upper()
+			elseif matched:sub(1, 1) == matched:sub(1, 1):upper() then
+				return viWord:sub(1, 1):upper() .. viWord:sub(2)
+			end
+			return viWord
+		end)
+	end
+
+	if result ~= rawText then
+		return result
+	end
+	return nil
+end
+
+local function translateOnline(text)
+	if translateCache[text] ~= nil then
+		return translateCache[text] or nil
+	end
+
+	local url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=vi&dt=t&q="
+		.. HttpService:UrlEncode(text)
+
+	local function sendRequest()
+		local req = request or http_request or (syn and syn.request)
+		if type(req) == "function" then
+			local res = req({ Url = url, Method = "GET" })
+			if res and res.Body then
+				return res.Body
+			end
+		end
+		return game:HttpGet(url)
+	end
+
+	local ok, decoded = pcall(function()
+		local body = sendRequest()
+		return HttpService:JSONDecode(body)
+	end)
+
+	if ok and type(decoded) == "table" and type(decoded[1]) == "table" then
+		local out = ""
+		for _, part in ipairs(decoded[1]) do
+			if type(part) == "table" and type(part[1]) == "string" then
+				out = out .. part[1]
+			end
+		end
+		if out ~= "" and out ~= text then
+			translateCache[text] = out
+			return out
+		end
+	end
+
+	translateCache[text] = false
+	return nil
+end
+
+local function translateText(rawText)
+	if type(rawText) ~= "string" then return nil end
+	local clean = rawText:match("^%s*(.-)%s*$")
+	if not clean or clean == "" or #clean > 250 then return nil end
+	if hasVietnamese(clean) then return nil end
+	if tonumber(clean) then return nil end
+
+	local dictResult = translateByDictionary(rawText)
+	if dictResult then
+		return dictResult
+	end
+
+	return translateOnline(rawText)
+end
+
+local function isOwnGui(obj)
+	return obj:IsDescendantOf(screenGui)
+end
+
+local isUiTranslateEnabled = false
+local descendantConns = {}
+
+local function translateGuiObject(obj)
+	if not isUiTranslateEnabled then return end
+	if not obj or not obj.Parent or isOwnGui(obj) then return end
+	if not (obj:IsA("TextLabel") or obj:IsA("TextButton")) then return end
+
+	local current = obj.Text
+	if type(current) ~= "string" or current == "" or hasVietnamese(current) then return end
+	if lastTranslatedMap[obj] == current then return end
+	if busyMap[obj] then return end
+
+	busyMap[obj] = true
+	if originalTextMap[obj] == nil then
+		originalTextMap[obj] = current
+	end
+
+	task.spawn(function()
+		local translated = translateText(current)
+		if isUiTranslateEnabled and obj.Parent and obj.Text == current and translated then
+			pcall(function()
+				obj.Text = translated
+				lastTranslatedMap[obj] = translated
+			end)
+		end
+		busyMap[obj] = nil
+	end)
+end
+
+local function translateCurrentUI()
+	local count = 0
+	for _, container in ipairs({playerGui, guiParent}) do
+		if container then
+			for _, desc in ipairs(container:GetDescendants()) do
+				if not isOwnGui(desc) and (desc:IsA("TextLabel") or desc:IsA("TextButton")) then
+					local dictHit = translateByDictionary(desc.Text)
+					if dictHit and not hasVietnamese(desc.Text) then
+						if originalTextMap[desc] == nil then
+							originalTextMap[desc] = desc.Text
+						end
+						desc.Text = dictHit
+						lastTranslatedMap[desc] = dictHit
+						count += 1
+					else
+						translateGuiObject(desc)
+					end
+				end
+			end
+		end
+	end
+	return count
+end
+
+local function restoreTranslatedUI()
+	for obj, orig in pairs(originalTextMap) do
+		if obj and obj.Parent and lastTranslatedMap[obj] == obj.Text then
+			pcall(function()
+				obj.Text = orig
+			end)
+		end
+		lastTranslatedMap[obj] = nil
+	end
+end
+
+local function bindNewGuiWatcher()
+	for _, conn in ipairs(descendantConns) do
+		conn:Disconnect()
+	end
+	table.clear(descendantConns)
+
+	for _, container in ipairs({playerGui, guiParent}) do
+		if container then
+			local conn = container.DescendantAdded:Connect(function(desc)
+				if not isUiTranslateEnabled then return end
+				task.wait(0.15)
+				translateGuiObject(desc)
+			end)
+			table.insert(descendantConns, conn)
+		end
+	end
+end
+
+local isAutoTranslate = false
+
+local function notifyTranslatedChat(senderName, originalText)
+	if not isAutoTranslate then return end
+	local translated = translateText(originalText)
+	if not translated then return end
+	local msg = string.format("[Dịch 🇻🇳] %s: %s", senderName or "Người chơi", translated)
+
+	pcall(function()
+		local rbGeneral = TextChatService:FindFirstChild("TextChannels")
+			and TextChatService.TextChannels:FindFirstChild("RBXGeneral")
+		if rbGeneral and rbGeneral:IsA("TextChannel") then
+			rbGeneral:DisplaySystemMessage(msg)
+		end
+	end)
+
+	pcall(function()
+		local starterGui = game:GetService("StarterGui")
+		starterGui:SetCore("ChatMakeSystemMessage", {
+			Text = msg,
+			Color = Color3.fromRGB(120, 235, 255),
+			Font = Enum.Font.GothamBold,
+			TextSize = 14
+		})
+	end)
+end
+
+pcall(function()
+	TextChatService.MessageReceived:Connect(function(chatMessage)
+		if not isAutoTranslate then return end
+		if chatMessage.TextSource and chatMessage.TextSource.UserId == player.UserId then return end
+		local sender = chatMessage.TextSource and chatMessage.TextSource.Name or "Người chơi"
+		task.spawn(function()
+			notifyTranslatedChat(sender, chatMessage.Text)
+		end)
+	end)
+end)
+
+task.spawn(function()
+	local events = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+	local onMessageDone = events and events:FindFirstChild("OnMessageDoneFiltering")
+	if onMessageDone and onMessageDone:IsA("RemoteEvent") then
+		onMessageDone.OnClientEvent:Connect(function(data)
+			if not isAutoTranslate or type(data) ~= "table" then return end
+			if data.SpeakerUserId == player.UserId then return end
+			task.spawn(function()
+				notifyTranslatedChat(data.FromSpeaker, data.Message)
+			end)
+		end)
+	end
+end)
+
+local btn1
+btn1 = createOptionButton("Tự động dịch chat: TẮT", 42, function()
+	isAutoTranslate = not isAutoTranslate
+	btn1.Text = "Tự động dịch chat: " .. (isAutoTranslate and "BẬT" or "TẮT")
+	btn1.BackgroundColor3 = isAutoTranslate and Color3.fromRGB(25, 110, 85) or Color3.fromRGB(32, 36, 46)
+end)
+
+local btn2
+btn2 = createOptionButton("Dịch giao diện: TẮT 🇻🇳", 84, function()
+	isUiTranslateEnabled = not isUiTranslateEnabled
+	if isUiTranslateEnabled then
+		btn2.BackgroundColor3 = Color3.fromRGB(25, 110, 85)
+		bindNewGuiWatcher()
+		local dictCount = translateCurrentUI()
+		btn2.Text = "Dịch giao diện: BẬT (" .. dictCount .. " từ điển)"
+	else
+		btn2.BackgroundColor3 = Color3.fromRGB(32, 36, 46)
+		btn2.Text = "Dịch giao diện: TẮT 🇻🇳"
+		restoreTranslatedUI()
+	end
+end)
+
+createOptionButton("Đặt lại vị trí thanh menu", 126, function()
+	topBar.Position = UDim2.new(0.5, -97.5, 0, 3)
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+	menuPanel.Visible = not menuPanel.Visible
+end)
+
+-- Kéo thả
+local dragging = false
+local dragStart = nil
+local startPos = nil
+
+dragBtn.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = topBar.Position
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		topBar.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+print("MENU DICH OK ->", screenGui.Parent.Name)
